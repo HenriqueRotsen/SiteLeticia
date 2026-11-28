@@ -24,6 +24,65 @@ import { consultationPaymentOptions, normalizePaymentLink, pickOption } from "@/
 
 let state = createInitialDemoState();
 
+async function demoDietBody(request) {
+  const contentType = request.headers.get("content-type") || "";
+  if (contentType.includes("multipart/form-data")) {
+    const formData = await request.formData();
+    try {
+      return JSON.parse(String(formData.get("plan") || "{}"));
+    } catch {
+      return {};
+    }
+  }
+  return request.json().catch(() => ({}));
+}
+
+function demoPlanChildren(body) {
+  return {
+    diet_meals: (body.meals || []).map((meal, index) => ({
+      id: `meal-${Date.now()}-${index}`,
+      name: meal.name,
+      sort_order: meal.sortOrder ?? index,
+      diet_items: (meal.items || []).map((item, itemIndex) => ({
+        id: `item-${Date.now()}-${itemIndex}`,
+        ...item,
+        portion_g: item.portionG,
+        nutrition_snapshot: item.nutritionSnapshot
+      }))
+    })),
+    diet_supplements: (body.supplements || []).map((item, index) => ({
+      id: `sup-${Date.now()}-${index}`,
+      sort_order: item.sortOrder ?? index,
+      product_name: item.productName,
+      dosage: item.dosage,
+      posology: item.posology,
+      notes: item.notes || null,
+      group_id: item.groupId || null,
+      group_title: item.groupTitle || null
+    })),
+    diet_referrals: (body.referrals || []).map((item, index) => ({
+      id: `ref-${Date.now()}-${index}`,
+      sort_order: item.sortOrder ?? index,
+      specialty: item.specialty,
+      professional_name: item.professionalName || null,
+      reason: item.reason,
+      urgency: item.urgency || "routine",
+      body_text: item.bodyText || null,
+      notes: item.notes || null
+    })),
+    diet_exam_orders: (body.examOrders || []).map((item, index) => ({
+      id: `exam-${Date.now()}-${index}`,
+      sort_order: item.sortOrder ?? index,
+      title: item.title || "Pedido de exames",
+      exams: item.exams || [],
+      collection_notes: item.collectionNotes || [],
+      observations: item.observations || null,
+      meta: item.meta || {}
+    }))
+  };
+}
+
+
 function demoPackages() {
   if (!state.packages) {
     state.packages = [
@@ -1479,18 +1538,7 @@ export async function handleDemoApi(request) {
 
   if (path.match(/^\/api\/patients\/[^/]+\/diet$/) && method === "POST") {
     const targetPatientId = path.split("/")[3];
-    const contentType = request.headers.get("content-type") || "";
-    let body = {};
-    if (contentType.includes("multipart/form-data")) {
-      const formData = await request.formData();
-      try {
-        body = JSON.parse(String(formData.get("plan") || "{}"));
-      } catch {
-        body = {};
-      }
-    } else {
-      body = await request.json().catch(() => ({}));
-    }
+    const body = await demoDietBody(request);
 
     if (!state.dietPlans) state.dietPlans = [{ ...demoDietPlan }];
 
@@ -1516,50 +1564,29 @@ export async function handleDemoApi(request) {
       source: body.source || "fatsecret_csv",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-      diet_meals: (body.meals || []).map((meal, index) => ({
-        id: `meal-${Date.now()}-${index}`,
-        name: meal.name,
-        sort_order: meal.sortOrder ?? index,
-        diet_items: (meal.items || []).map((item, itemIndex) => ({
-          id: `item-${Date.now()}-${itemIndex}`,
-          ...item,
-          portion_g: item.portionG,
-          nutrition_snapshot: item.nutritionSnapshot
-        }))
-      })),
-      diet_supplements: (body.supplements || []).map((item, index) => ({
-        id: `sup-${Date.now()}-${index}`,
-        sort_order: item.sortOrder ?? index,
-        product_name: item.productName,
-        dosage: item.dosage,
-        posology: item.posology,
-        notes: item.notes || null,
-        group_id: item.groupId || null,
-        group_title: item.groupTitle || null
-      })),
-      diet_referrals: (body.referrals || []).map((item, index) => ({
-        id: `ref-${Date.now()}-${index}`,
-        sort_order: item.sortOrder ?? index,
-        specialty: item.specialty,
-        professional_name: item.professionalName || null,
-        reason: item.reason,
-        urgency: item.urgency || "routine",
-        body_text: item.bodyText || null,
-        notes: item.notes || null
-      })),
-      diet_exam_orders: (body.examOrders || []).map((item, index) => ({
-        id: `exam-${Date.now()}-${index}`,
-        sort_order: item.sortOrder ?? index,
-        title: item.title || "Pedido de exames",
-        exams: item.exams || [],
-        collection_notes: item.collectionNotes || [],
-        observations: item.observations || null,
-        meta: item.meta || {}
-      }))
+      ...demoPlanChildren(body)
     };
 
     state.dietPlans.unshift(plan);
     return json({ ok: true, planId: plan.id, plan, uploaded: false });
+  }
+
+  if (path.match(/^\/api\/patients\/[^/]+\/diet\/[^/]+$/) && method === "PUT") {
+    const planId = path.split("/")[5];
+    const body = await demoDietBody(request);
+    if (!state.dietPlans) state.dietPlans = [{ ...demoDietPlan }];
+    const current = state.dietPlans.find((item) => item.id === planId);
+    if (!current) return json({ message: "Plano não encontrado." }, 404);
+    if (!body.meals?.length) return json({ message: "Inclua ao menos uma refeição com itens antes de salvar." }, 400);
+    const plan = {
+      ...current,
+      title: body.title || current.title,
+      notes: body.notes || null,
+      updated_at: new Date().toISOString(),
+      ...demoPlanChildren(body)
+    };
+    state.dietPlans = state.dietPlans.map((item) => (item.id === planId ? plan : item));
+    return json({ ok: true, planId, plan });
   }
 
   if (path.match(/^\/api\/patients\/[^/]+\/diet\/[^/]+$/) && method === "PATCH") {

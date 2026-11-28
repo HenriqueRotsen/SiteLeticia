@@ -69,7 +69,7 @@ export default function FatSecretNutrientGrid({
     return (
       <div className="@container space-y-3">
         {title ? <p className="text-sm font-semibold text-graphite">{title}</p> : null}
-        <div className="grid grid-cols-1 gap-2 @[36rem]:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 @[36rem]:grid-cols-2 @[64rem]:grid-cols-4">
           {GROUPS.map((group) => (
             <section
               key={group.title}
