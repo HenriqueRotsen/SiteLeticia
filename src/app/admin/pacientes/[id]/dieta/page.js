@@ -8,6 +8,7 @@ import {
   ArrowRight,
   CheckCircle2,
   FileUp,
+  Pencil,
   Power,
   RefreshCw,
   Save,
@@ -212,7 +213,9 @@ export default function PacienteDietaPage() {
   const patientId = params.id;
   const planIdParam = searchParams.get("planId");
   const isNewPlan = searchParams.get("new") === "1" || (!planIdParam && searchParams.has("new"));
-  const readOnly = Boolean(planIdParam) && !isNewPlan;
+  const [editing, setEditing] = useState(false);
+  const viewingSaved = Boolean(planIdParam) && !isNewPlan;
+  const readOnly = viewingSaved && !editing;
 
   const [patient, setPatient] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -286,6 +289,16 @@ export default function PacienteDietaPage() {
     [patient]
   );
 
+  const analysisProps = {
+    totals: planTotals,
+    items: draftItemsForAnalysis(draft?.meals),
+    mealCount: draft?.meals?.length || 0,
+    itemCount: (draft?.meals || []).reduce((sum, meal) => sum + meal.items.length, 0),
+    targetKcal: metabolism.ok ? metabolism.getKcal : null,
+    patientGoal: patient?.goal,
+    weightKg: patient?.latest_weight_kg
+  };
+
   function goToStep(nextStep) {
     setWizardStep(nextStep);
     setMaxReached((current) => Math.max(current, nextStep));
@@ -338,6 +351,8 @@ export default function PacienteDietaPage() {
 
     setDraft({
       ...nextDraft,
+      // Editando: o CSV novo troca só a dieta; o plano continua o mesmo.
+      ...(draft?.id ? { id: draft.id, status: draft.status, title: draft.title, notes: draft.notes } : {}),
       supplements: draft?.supplements || [],
       referrals: draft?.referrals || [],
       examOrders: draft?.examOrders || []
@@ -386,6 +401,26 @@ export default function PacienteDietaPage() {
         })
         .filter((meal) => meal.items.length > 0)
     }));
+  }
+
+  function startEditing() {
+    setEditing(true);
+    setMaxReached(4);
+    setFeedback("");
+  }
+
+  function cancelEditing() {
+    // Volta ao que está salvo (recarrega o plano).
+    setEditing(false);
+    setPendingCsvFile(null);
+    setFeedback("");
+    fetch(`/api/patients/${patientId}/diet`)
+      .then((r) => r.json())
+      .then((dietData) => {
+        const selected = (dietData.dietPlans || []).find((plan) => plan.id === planIdParam);
+        if (selected) setDraft(mapApiPlanToDraft(selected));
+      })
+      .catch(() => {});
   }
 
   async function savePlan() {
@@ -456,18 +491,19 @@ export default function PacienteDietaPage() {
         .filter((order) => order.exams.length > 0)
     };
 
+    // Editando uma prescrição publicada: salva no mesmo plano. Senão, publica um novo.
+    const isEdit = editing && draft.id;
+    const url = isEdit ? `/api/patients/${patientId}/diet/${draft.id}` : `/api/patients/${patientId}/diet`;
+    const method = isEdit ? "PUT" : "POST";
     let response;
     if (pendingCsvFile) {
       const formData = new FormData();
       formData.append("plan", JSON.stringify(payload));
       formData.append("file", pendingCsvFile);
-      response = await fetch(`/api/patients/${patientId}/diet`, {
-        method: "POST",
-        body: formData
-      });
+      response = await fetch(url, { method, body: formData });
     } else {
-      response = await fetch(`/api/patients/${patientId}/diet`, {
-        method: "POST",
+      response = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
@@ -483,6 +519,13 @@ export default function PacienteDietaPage() {
     }
 
     setPendingCsvFile(null);
+    if (isEdit) {
+      if (data.plan) setDraft((current) => ({ ...current, title: data.plan.title, notes: data.plan.notes || "" }));
+      setEditing(false);
+      setFeedbackTone("success");
+      setFeedback("Alterações salvas. O paciente já vê a prescrição atualizada.");
+      return;
+    }
     setFeedback("");
     setPublishSuccessOpen(true);
   }
@@ -570,7 +613,7 @@ export default function PacienteDietaPage() {
             Metabolismo
           </button>
         </div>
-        {!readOnly && wizardStep === 1 ? (
+        {!readOnly && !editing && wizardStep === 1 ? (
           <button
             type="button"
             className={btnSecondary()}
@@ -588,8 +631,20 @@ export default function PacienteDietaPage() {
             Limpar
           </button>
         ) : null}
+        {editing ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="warning">Editando</Badge>
+            <button type="button" className={btnSecondary()} disabled={saving} onClick={cancelEditing}>
+              Descartar alterações
+            </button>
+          </div>
+        ) : null}
         {readOnly ? (
           <div className="flex flex-wrap gap-2">
+            <button type="button" className={btnPrimary()} disabled={saving || !draft} onClick={startEditing}>
+              <Pencil className="h-4 w-4" strokeWidth={1.75} />
+              Editar prescrição
+            </button>
             {draft?.status === "active" ? (
               <button
                 type="button"
@@ -615,8 +670,7 @@ export default function PacienteDietaPage() {
       </div>
 
       {wizardStep === 1 ? (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4">
             {readOnly ? (
               <Card>
                 <div className="grid gap-3">
@@ -639,8 +693,12 @@ export default function PacienteDietaPage() {
             ) : (
               <Card>
                 <CsvUploadZone
-                  label="CSV FatSecret"
-                  hint="Detailed Report · até 2 MB"
+                  label={editing && draft?.meals?.length ? "Trocar a dieta (outro CSV do FatSecret)" : "CSV FatSecret"}
+                  hint={
+                    editing && draft?.meals?.length
+                      ? "Opcional: só se a dieta mudou. Suplementos, exames e encaminhamentos continuam."
+                      : "Detailed Report · até 2 MB"
+                  }
                   uploading={extracting}
                   onFileSelect={handleCsvUpload}
                 />
@@ -667,6 +725,10 @@ export default function PacienteDietaPage() {
                 </div>
               </Card>
             )}
+
+            {draft?.meals?.length ? (
+              <DietNutrientAnalysis variant="summary" {...analysisProps} />
+            ) : null}
 
             {(draft?.meals || []).map((meal) => (
               <MealDietAccordion
@@ -702,26 +764,8 @@ export default function PacienteDietaPage() {
                 {feedback}
               </p>
             ) : null}
-          </div>
 
-          <div className="space-y-4 xl:sticky xl:top-5">
-            {draft?.meals?.length ? (
-              <DietNutrientAnalysis
-                totals={planTotals}
-                items={draftItemsForAnalysis(draft.meals)}
-                mealCount={draft.meals.length}
-                itemCount={draft.meals.reduce((sum, meal) => sum + meal.items.length, 0)}
-                targetKcal={metabolism.ok ? metabolism.getKcal : null}
-                patientGoal={patient?.goal}
-              />
-            ) : (
-              <Card title="Total do plano">
-                <p className="text-sm text-graphite/50">
-                  {readOnly ? "Sem dados nutricionais." : "A análise aparece após importar o CSV."}
-                </p>
-              </Card>
-            )}
-          </div>
+            {draft?.meals?.length ? <DietNutrientAnalysis variant="details" {...analysisProps} /> : null}
         </div>
       ) : null}
 
@@ -878,7 +922,13 @@ export default function PacienteDietaPage() {
                 onClick={savePlan}
               >
                 <Save className="h-4 w-4" strokeWidth={1.75} />
-                {saving ? "Publicando..." : "Publicar plano"}
+                {editing
+                  ? saving
+                    ? "Salvando..."
+                    : "Salvar alterações"
+                  : saving
+                    ? "Publicando..."
+                    : "Publicar plano"}
               </button>
             </>
           ) : null}
