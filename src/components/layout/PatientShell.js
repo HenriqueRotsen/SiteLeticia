@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LineChart,
   Salad,
+  Sparkles,
   Stethoscope,
   User
 } from "lucide-react";
@@ -26,7 +27,8 @@ const navSections = [
       { href: "/app/dieta", label: "Dieta", icon: Salad },
       { href: "/app/exames", label: "Exames", icon: FlaskConical },
       { href: "/app/fotos", label: "Fotos", icon: Camera },
-      { href: "/app/evolucao", label: "Evolução", icon: LineChart }
+      { href: "/app/evolucao", label: "Evolução", icon: LineChart },
+      { href: "/app/membros", label: "Área de membros", icon: Sparkles, bottomBar: false }
     ]
   },
   {
@@ -56,7 +58,8 @@ const PATIENT_CRUMB_HREFS = {
   "Minhas consultas": "/app/consultas",
   Consultas: "/app/consultas",
   Financeiro: "/app/financeiro",
-  Perfil: "/app/perfil"
+  Perfil: "/app/perfil",
+  "Área de membros": "/app/membros"
 };
 
 function resolvePatientBreadcrumbs(breadcrumbs = []) {

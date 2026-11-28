@@ -22,6 +22,8 @@ import { pickUsablePackage } from "@/lib/packages/pricing";
 import { patientPackageRow } from "@/lib/packages/schema";
 import { consultationPaymentOptions, normalizePaymentLink, pickOption } from "@/lib/payments/card";
 
+import { handleDemoMembers } from "@/lib/demo/members";
+
 let state = createInitialDemoState();
 
 function demoPackages() {
@@ -205,6 +207,9 @@ export async function handleDemoApi(request) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
+
+  const membersResponse = await handleDemoMembers(request, path, method);
+  if (membersResponse) return membersResponse;
 
   if (path === "/api/auth/login" && method === "POST") {
     const body = await request.json().catch(() => ({}));

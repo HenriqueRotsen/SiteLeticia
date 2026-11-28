@@ -13,6 +13,7 @@ import {
   Link2,
   MapPin,
   Package,
+  Sparkles,
   Stethoscope,
   Users
 } from "lucide-react";
@@ -28,7 +29,8 @@ const navSections = [
       { href: "/admin/fila", label: "Fila de espera", icon: ListOrdered, bottomBar: false },
       { href: "/admin/consultas", label: "Consultas", icon: Stethoscope },
       { href: "/admin/exames", label: "Exames pendentes", icon: FlaskConical },
-      { href: "/admin/financeiro", label: "Financeiro", icon: CircleDollarSign }
+      { href: "/admin/financeiro", label: "Financeiro", icon: CircleDollarSign },
+      { href: "/admin/membros", label: "Área de membros", icon: Sparkles, bottomBar: false }
     ]
   },
   {
@@ -58,6 +60,7 @@ const ADMIN_CRUMB_HREFS = {
   Consultas: "/admin/consultas",
   Detalhe: null,
   Financeiro: "/admin/financeiro",
+  "Área de membros": "/admin/membros",
   "Exames pendentes": "/admin/exames",
   Exames: "/admin/exames",
   Agenda: "/admin/agenda",
