@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
 import MarketingShell, { BookingButton, SectionEyebrow } from "@/components/marketing/MarketingShell";
+import PlatformShowcase from "@/components/marketing/PlatformShowcase";
 import { portraitBlur, portraitBwBlur } from "@/lib/branding/placeholders";
 import { credentials, heroHighlights, pillars, site, specialties } from "@/lib/marketing/content";
 
@@ -392,6 +393,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ================= PLATAFORMA ================= */}
+      <PlatformShowcase eyebrow="05 · A plataforma" />
+
       {/* ================= CTA PLATAFORMA ================= */}
       <section className="relative overflow-hidden bg-graphite text-porcelain">
         <div className="grid lg:grid-cols-2">
@@ -401,7 +405,7 @@ export default function Home() {
               className="pointer-events-none absolute -left-32 top-0 h-96 w-96 rounded-full bg-gold/15 blur-3xl"
             />
             <Reveal variant="up" className="relative max-w-xl">
-              <SectionEyebrow tone="inverse">05 · Acompanhamento</SectionEyebrow>
+              <SectionEyebrow tone="inverse">06 · Acompanhamento</SectionEyebrow>
               <h2 className="mt-6 font-display text-[2.4rem] leading-[1.1] sm:text-5xl">
                 Consultas, dieta, exames e evolução. <em className="italic text-gold-300">Tudo em um só lugar.</em>
               </h2>

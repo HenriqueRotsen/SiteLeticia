@@ -6,6 +6,7 @@ import {
   Camera,
   CircleDollarSign,
   ClipboardList,
+  FileSignature,
   FlaskConical,
   LayoutDashboard,
   LineChart,
@@ -37,7 +38,8 @@ const navSections = [
       { href: "/app/agenda", label: "Agendar", icon: CalendarPlus },
       { href: "/app/consultas", label: "Minhas consultas", icon: Stethoscope },
       { href: "/app/ficha", label: "Ficha pré-consulta", icon: ClipboardList },
-      { href: "/app/financeiro", label: "Financeiro", icon: CircleDollarSign }
+      { href: "/app/financeiro", label: "Financeiro", icon: CircleDollarSign },
+      { href: "/app/contratos", label: "Contratos", icon: FileSignature, bottomBar: false }
     ]
   },
   {
@@ -59,7 +61,8 @@ const PATIENT_CRUMB_HREFS = {
   Consultas: "/app/consultas",
   Financeiro: "/app/financeiro",
   Perfil: "/app/perfil",
-  "Área de membros": "/app/membros"
+  "Área de membros": "/app/membros",
+  Contratos: "/app/contratos"
 };
 
 function resolvePatientBreadcrumbs(breadcrumbs = []) {

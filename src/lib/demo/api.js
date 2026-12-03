@@ -23,6 +23,7 @@ import { patientPackageRow } from "@/lib/packages/schema";
 import { consultationPaymentOptions, normalizePaymentLink, pickOption } from "@/lib/payments/card";
 
 import { handleDemoMembers } from "@/lib/demo/members";
+import { handleDemoContracts } from "@/lib/demo/contracts";
 
 let state = createInitialDemoState();
 
@@ -269,6 +270,8 @@ export async function handleDemoApi(request) {
 
   const membersResponse = await handleDemoMembers(request, path, method);
   if (membersResponse) return membersResponse;
+  const contractsResponse = await handleDemoContracts(request, path, method);
+  if (contractsResponse) return contractsResponse;
 
   if (path === "/api/auth/login" && method === "POST") {
     const body = await request.json().catch(() => ({}));

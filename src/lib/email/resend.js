@@ -18,14 +18,15 @@ export function getEmailFrom() {
   );
 }
 
-export async function sendEmail({ to, subject, html, text }) {
+export async function sendEmail({ to, subject, html, text, attachments }) {
   const resend = getResendClient();
   const { data, error } = await resend.emails.send({
     from: getEmailFrom(),
     to: Array.isArray(to) ? to : [to],
     subject,
     html,
-    text
+    text,
+    ...(attachments?.length ? { attachments } : {})
   });
 
   if (error) {
@@ -260,4 +261,25 @@ export function appointmentScheduledEmail({ fullName, startsAt, modality = "onli
     text,
     html: wrapEmailDocument({ title: subject, preheader: `${when}${inPerson && location ? ` · ${location}` : ""}`, bodyHtml, siteUrl: resolvedSiteUrl })
   };
+}
+
+/** Contrato enviado para assinar (kind "sent") ou cópia do contrato assinado (kind "signed"). */
+export function contractEmail({ kind = "sent", fullName, title, contractId, siteUrl } = {}) {
+  const resolvedSiteUrl = siteUrl || getSiteUrl();
+  const name = firstName(fullName);
+  const greeting = name ? `Olá, ${name}!` : "Olá!";
+  const url = `${resolvedSiteUrl}/app/contratos/${contractId}`;
+  const signed = kind === "signed";
+  const subject = signed ? `Documento assinado: ${title} | ${brand.name}` : `Documento para assinar: ${title} | ${brand.name}`;
+  const intro = signed
+    ? `Seu documento “${title}” foi assinado. A cópia segue em anexo e também fica guardada na sua área.`
+    : `A nutricionista ${brand.name} enviou o documento “${title}” para você ler e assinar. O texto segue em anexo, e a assinatura é feita na sua área, em poucos passos.`;
+  const text = `${greeting}\n\n${intro}\n\n${signed ? "Ver o documento" : "Ler e assinar"}: ${url}\n\n— ${brand.name}`;
+  const bodyHtml = `
+    ${emailTitle(signed ? "Documento assinado" : "Documento para assinar")}
+    ${emailParagraph(`${greeting} ${intro}`)}
+    <div style="margin:8px 0 24px;">${emailCtaButton({ href: url, label: signed ? "Ver o documento" : "Ler e assinar" })}</div>
+    ${emailMuted("Se você não reconhece este documento, responda a este e-mail ou fale com a Letícia.")}
+  `;
+  return { subject, text, html: wrapEmailDocument({ title: subject, preheader: title, bodyHtml, siteUrl: resolvedSiteUrl }) };
 }
