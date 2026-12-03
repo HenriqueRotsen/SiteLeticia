@@ -1,0 +1,18 @@
+import { NextResponse } from "next/server";
+import { requirePatient } from "@/lib/auth";
+import { createSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { contractRow } from "@/lib/contracts/core";
+
+export async function GET(_request, { params }) {
+  const auth = await requirePatient();
+  if (auth.error) return auth.error;
+  const { id } = await params;
+  const { data } = await createSupabaseAdmin()
+    .from("contracts")
+    .select("*")
+    .eq("id", id)
+    .eq("patient_id", auth.ctx.patient.id)
+    .maybeSingle();
+  if (!data || data.status === "cancelled") return NextResponse.json({ message: "Contrato não encontrado." }, { status: 404 });
+  return NextResponse.json({ contract: contractRow({ ...data, patient_name: auth.ctx.patient.full_name }) });
+}

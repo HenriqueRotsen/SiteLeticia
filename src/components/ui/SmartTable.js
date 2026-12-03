@@ -144,7 +144,7 @@ function MobileCard({ row, columns, onOpen }) {
 
   return (
     <li
-      className="rounded-2xl border border-olive-900/10 bg-white p-4 shadow-xs"
+      className="min-w-0 rounded-2xl border border-olive-900/10 bg-white p-4 shadow-xs"
       onDoubleClick={onOpen ? () => onOpen(row) : undefined}
     >
       <div className="flex items-start justify-between gap-3">
@@ -157,7 +157,7 @@ function MobileCard({ row, columns, onOpen }) {
           ))}
         </div>
         {badges.length ? (
-          <div className="flex shrink-0 flex-col items-end gap-1">
+          <div className="flex max-w-[45%] shrink-0 flex-col items-end gap-1 text-right">
             {badges.map((column) => (
               <div key={column.key}>{cell(column)}</div>
             ))}
@@ -368,7 +368,7 @@ export default function SmartTable({
         <p className="py-8 text-center text-sm text-graphite/45">{noResultsMessage}</p>
       ) : (
         <>
-          <ul className="grid gap-3 md:grid-cols-2 xl:hidden">
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:hidden">
             {pagination.rows.map((row) => (
               <MobileCard key={row[rowKey]} row={row} columns={columns.filter((c) => c.mobile !== "hidden")} onOpen={onRowDoubleClick} />
             ))}

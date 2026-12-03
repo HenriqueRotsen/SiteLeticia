@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CircleDollarSign,
   CreditCard,
+  FileSignature,
   FlaskConical,
   LayoutDashboard,
   Library,
@@ -30,7 +31,8 @@ const navSections = [
       { href: "/admin/consultas", label: "Consultas", icon: Stethoscope },
       { href: "/admin/exames", label: "Exames pendentes", icon: FlaskConical },
       { href: "/admin/financeiro", label: "Financeiro", icon: CircleDollarSign },
-      { href: "/admin/membros", label: "Área de membros", icon: Sparkles, bottomBar: false }
+      { href: "/admin/membros", label: "Área de membros", icon: Sparkles, bottomBar: false },
+      { href: "/admin/contratos", label: "Contratos", icon: FileSignature, bottomBar: false }
     ]
   },
   {
@@ -61,6 +63,7 @@ const ADMIN_CRUMB_HREFS = {
   Detalhe: null,
   Financeiro: "/admin/financeiro",
   "Área de membros": "/admin/membros",
+  Contratos: "/admin/contratos",
   "Exames pendentes": "/admin/exames",
   Exames: "/admin/exames",
   Agenda: "/admin/agenda",
