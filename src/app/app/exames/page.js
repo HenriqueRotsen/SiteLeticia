@@ -95,7 +95,7 @@ export default function ExamesPage() {
   }, []);
 
   async function runAnalysis(reportId, timing) {
-    setUploadStatus("Validando e analisando com IA...");
+    setUploadStatus("Verificando o PDF...");
     const res = await fetch("/api/patients/me/labs/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -103,8 +103,10 @@ export default function ExamesPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const err = new Error(data.message || "Falha na análise automática.");
+      const err = new Error(data.message || "Falha na verificação do PDF.");
       err.code = data.code || null;
+      // O PDF já foi salvo; só a verificação automática falhou (a Letícia revisa).
+      err.analysis = true;
       err.validation = data.validation || null;
       throw err;
     }
@@ -181,8 +183,10 @@ export default function ExamesPage() {
     } catch (err) {
       if (err.code === "wrong_patient" || err.validation?.code === "wrong_patient") {
         applyAnalysisOutcome({ validation: err.validation || { code: "wrong_patient", message: err.message } });
+      } else if (err.analysis) {
+        setFeedback("PDF enviado. A Letícia vai revisar e publicar o parecer.");
       } else {
-        setError(err.message || "Erro no envio.");
+        setError("Não foi possível enviar o PDF. Tente de novo em instantes.");
       }
       await loadReports();
     } finally {
@@ -241,8 +245,10 @@ export default function ExamesPage() {
     } catch (err) {
       if (err.code === "wrong_patient" || err.validation?.code === "wrong_patient") {
         applyAnalysisOutcome({ validation: err.validation || { code: "wrong_patient", message: err.message } });
+      } else if (err.analysis) {
+        setFeedback("PDF atualizado. Continua aguardando a revisão da Letícia.");
       } else {
-        setError(err.message || "Não foi possível substituir o PDF.");
+        setError("Não foi possível substituir o PDF. Tente de novo em instantes.");
       }
       await loadReports();
     } finally {
@@ -315,8 +321,8 @@ export default function ExamesPage() {
         <div className="mb-4">
           <p className="text-sm font-semibold text-graphite">Este exame é de quando?</p>
           <p className="mt-1 text-xs text-graphite/50">
-            A IA confirma o nome no laudo e a data. Se não for você, o envio é barrado. Se for anterior à
-            consulta, o PDF fica salvo, mas não preenche o pedido.
+            Conferimos o nome e a data no laudo. Se o exame não for seu, o envio é barrado. Se for anterior
+            à consulta, o PDF fica salvo, mas não preenche o pedido.
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <button
