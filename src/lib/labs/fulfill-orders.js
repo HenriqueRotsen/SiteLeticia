@@ -148,7 +148,8 @@ async function geminiMatches({ requestedExams, labResults, extractedText, pdfBuf
     prompt,
     pdfBuffer: extractedText?.trim() ? null : canSendPdfInline(pdfBuffer) ? pdfBuffer : null,
     json: true,
-    temperature: 0.1
+    temperature: 0.1,
+    budgetMs: 15_000
   });
 
   if (!response?.data) return null;

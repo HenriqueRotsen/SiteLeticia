@@ -21,6 +21,7 @@ import Modal from "@/components/ui/Modal";
 import { useDialog } from "@/components/ui/ConfirmDialog";
 import PdfUploadZone from "@/components/ui/PdfUploadZone";
 import { countExamProgress } from "@/lib/labs/exam-status";
+import { remainingWaitMs } from "@/lib/labs/patient-wait";
 
 function statusLabel(report) {
   if (report.status === "published") return "Publicado pela Letícia";
@@ -94,14 +95,35 @@ export default function ExamesPage() {
     loadReports();
   }, []);
 
-  async function runAnalysis(reportId, timing) {
+  // Atualiza a lista depois que a verificação em segundo plano costuma terminar.
+  function refreshLater() {
+    setTimeout(() => loadReports().catch(() => {}), 30_000);
+    setTimeout(() => loadReports().catch(() => {}), 70_000);
+  }
+
+  // O envio todo cabe em ~15 s: o servidor espera só o que sobra desse tempo. Se a
+  // verificação não terminar, o PDF já está salvo e ela continua em segundo plano.
+  async function runAnalysis(reportId, timing, startedAt = Date.now()) {
     setUploadStatus("Verificando o PDF...");
-    const res = await fetch("/api/patients/me/labs/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reportId, declaredTiming: timing })
-    });
+    const waitMs = remainingWaitMs(startedAt);
+    const controller = new AbortController();
+    const guard = setTimeout(() => controller.abort(), waitMs + 2_500);
+    let res;
+    try {
+      res = await fetch("/api/patients/me/labs/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reportId, declaredTiming: timing, waitMs }),
+        signal: controller.signal
+      });
+    } catch (fetchError) {
+      if (fetchError?.name === "AbortError") return { pending: true };
+      throw fetchError;
+    } finally {
+      clearTimeout(guard);
+    }
     const data = await res.json().catch(() => ({}));
+    if (res.status === 202 || data.pending) return { pending: true };
     if (!res.ok) {
       const err = new Error(data.message || "Falha na verificação do PDF.");
       err.code = data.code || null;
@@ -114,6 +136,16 @@ export default function ExamesPage() {
   }
 
   function applyAnalysisOutcome(analyzed, verb = "enviado") {
+    if (analyzed?.pending) {
+      setFeedback(
+        verb === "atualizado"
+          ? "PDF atualizado com sucesso! A verificação termina em instantes e a Letícia vai revisar."
+          : "PDF enviado com sucesso! A verificação termina em instantes e a Letícia vai revisar e publicar o parecer."
+      );
+      refreshLater();
+      return;
+    }
+
     const warning = warningFromAnalysis(analyzed, verb);
     if (warning) {
       setWarningModal(warning);
@@ -151,6 +183,7 @@ export default function ExamesPage() {
       return;
     }
 
+    const startedAt = Date.now();
     setUploading(true);
     setUploadStatus("Enviando PDF...");
     setFeedback("");
@@ -174,8 +207,8 @@ export default function ExamesPage() {
 
       let analyzed = null;
       if (data.needsAnalysis && data.report?.id) {
-        analyzed = await runAnalysis(data.report.id, declaredTiming);
-        if (analyzed.examOrders) setExamOrders(analyzed.examOrders);
+        analyzed = await runAnalysis(data.report.id, declaredTiming, startedAt);
+        if (analyzed?.examOrders) setExamOrders(analyzed.examOrders);
       }
 
       applyAnalysisOutcome(analyzed, "enviado");
@@ -210,6 +243,7 @@ export default function ExamesPage() {
     if (!file || !replaceTargetId) return;
     const reportId = replaceTargetId;
     setReplaceTargetId("");
+    const startedAt = Date.now();
     setBusyId(reportId);
     setUploading(true);
     setUploadStatus("Enviando PDF...");
@@ -236,8 +270,8 @@ export default function ExamesPage() {
 
       let analyzed = null;
       if (data.needsAnalysis && data.report?.id) {
-        analyzed = await runAnalysis(data.report.id, declaredTiming);
-        if (analyzed.examOrders) setExamOrders(analyzed.examOrders);
+        analyzed = await runAnalysis(data.report.id, declaredTiming, startedAt);
+        if (analyzed?.examOrders) setExamOrders(analyzed.examOrders);
       }
 
       applyAnalysisOutcome(analyzed, "atualizado");

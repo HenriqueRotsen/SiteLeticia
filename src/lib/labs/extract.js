@@ -163,7 +163,9 @@ async function extractLabWithGemini(buffer, text) {
     prompt,
     pdfBuffer: shouldAttachPdf ? buffer : null,
     json: true,
-    temperature: 0.1
+    temperature: 0.1,
+    // As três etapas da análise (validar, ler, conferir o pedido) cabem nos 60 s da função.
+    budgetMs: 25_000
   });
 
   if (!response?.data) return null;

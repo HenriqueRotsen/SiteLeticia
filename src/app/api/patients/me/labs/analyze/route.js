@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { requirePatient } from "@/lib/auth";
 import { createSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { analyzeStoredLabReport } from "@/lib/labs/analyze-report";
+import { patientWaitMs } from "@/lib/labs/patient-wait";
 
 export const maxDuration = 60;
 
@@ -25,9 +26,11 @@ export async function POST(request) {
 
   let reportId = "";
   let declaredTiming = null;
+  let waitMs = patientWaitMs();
   try {
     const body = await request.json();
     reportId = body.reportId || "";
+    waitMs = patientWaitMs(body.waitMs);
     if (body.declaredTiming === "before" || body.declaredTiming === "after") {
       declaredTiming = body.declaredTiming;
     }
@@ -57,26 +60,35 @@ export async function POST(request) {
     return NextResponse.json({ message: "Acesso negado." }, { status: 403 });
   }
 
-  try {
-    const result = await analyzeStoredLabReport({
-      patientId,
-      reportId,
-      declaredTiming
+  // A análise começa agora e segue mesmo que a resposta saia antes (after mantém a função viva).
+  const analysis = analyzeStoredLabReport({ patientId, reportId, declaredTiming }).then(
+    (result) => ({ ok: true, result }),
+    (error) => ({ ok: false, error })
+  );
+  let timer;
+  const outcome = await Promise.race([
+    analysis,
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), waitMs);
+    })
+  ]);
+  clearTimeout(timer);
+
+  if (!outcome) {
+    after(async () => {
+      const late = await analysis;
+      if (!late.ok && late.error?.code !== "wrong_patient") {
+        console.error("Lab background analysis failed:", late.error?.message || late.error);
+      }
     });
-    const examOrders = await loadPatientExamOrders(supabase, patientId);
-    return NextResponse.json({
-      report: {
-        id: result.report.id,
-        status: result.report.status,
-        created_at: result.report.created_at,
-        uploaded_by: result.report.uploaded_by,
-        file_url: `/api/patients/me/labs/file?id=${encodeURIComponent(result.report.id)}`
-      },
-      examOrders,
-      fulfillment: result.fulfillment,
-      validation: result.validation
-    });
-  } catch (error) {
+    return NextResponse.json(
+      { pending: true, report: { id: reportId, status: existing.status }, message: "PDF recebido. A verificação continua em segundo plano." },
+      { status: 202 }
+    );
+  }
+
+  if (!outcome.ok) {
+    const error = outcome.error;
     const status = error.code === "wrong_patient" ? 422 : 500;
     return NextResponse.json(
       {
@@ -87,4 +99,19 @@ export async function POST(request) {
       { status }
     );
   }
+
+  const result = outcome.result;
+  const examOrders = await loadPatientExamOrders(supabase, patientId);
+  return NextResponse.json({
+    report: {
+      id: result.report.id,
+      status: result.report.status,
+      created_at: result.report.created_at,
+      uploaded_by: result.report.uploaded_by,
+      file_url: `/api/patients/me/labs/file?id=${encodeURIComponent(result.report.id)}`
+    },
+    examOrders,
+    fulfillment: result.fulfillment,
+    validation: result.validation
+  });
 }

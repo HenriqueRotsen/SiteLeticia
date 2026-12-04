@@ -130,7 +130,8 @@ async function extractValidationWithGemini({
           ? pdfBuffer
           : null,
     json: true,
-    temperature: 0
+    temperature: 0,
+    budgetMs: 15_000
   });
 
   return response?.data || null;
