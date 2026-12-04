@@ -93,4 +93,19 @@ describe("generateGeminiContent", () => {
 
     await expect(generateGeminiContent({ prompt: "oi" })).rejects.toThrow(/GEMINI_API_KEY/);
   });
+
+  it("stops trying when the time budget runs out", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(modelList(["gemini-2.5-flash"]))
+      .mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        return new Response("busy", { status: 503 });
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(generateGeminiContent({ prompt: "oi", budgetMs: 4_040 })).rejects.toThrow(/indisponível/);
+    // Só cabe uma tentativa de geração no orçamento (as demais precisariam de pelo menos 4 s).
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

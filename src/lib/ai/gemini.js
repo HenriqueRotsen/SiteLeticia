@@ -10,6 +10,11 @@ const STATIC_FALLBACKS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-fla
 const MODEL_CACHE_MS = 6 * 60 * 60 * 1000;
 const MAX_AUTO_CANDIDATES = 3;
 const MAX_INLINE_PDF_BYTES = 8 * 1024 * 1024;
+// Tempo máximo por modelo e no total (as rotas de exame têm até 60 s): um modelo lento ou
+// travado não pode consumir o tempo das tentativas seguintes.
+const PER_MODEL_TIMEOUT_MS = 25_000;
+const DEFAULT_BUDGET_MS = 50_000;
+const MIN_ATTEMPT_MS = 4_000;
 
 let modelCache = { at: 0, models: null };
 
@@ -142,7 +147,7 @@ function buildRequestBody({ prompt, system, pdfBuffer, temperature, json }) {
   return body;
 }
 
-async function callGeminiModel(model, body, apiKey) {
+async function callGeminiModel(model, body, apiKey, timeoutMs = PER_MODEL_TIMEOUT_MS) {
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
@@ -152,7 +157,7 @@ async function callGeminiModel(model, body, apiKey) {
         "x-goog-api-key": apiKey
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(35000)
+      signal: AbortSignal.timeout(timeoutMs)
     }
   );
 
@@ -166,7 +171,8 @@ async function callGeminiModel(model, body, apiKey) {
  *   system?: string,
  *   pdfBuffer?: Buffer|null,
  *   temperature?: number,
- *   json?: boolean
+ *   json?: boolean,
+ *   budgetMs?: number
  * }} options
  */
 export async function generateGeminiContent({
@@ -174,8 +180,10 @@ export async function generateGeminiContent({
   system = "",
   pdfBuffer = null,
   temperature = 0.1,
-  json = true
+  json = true,
+  budgetMs = DEFAULT_BUDGET_MS
 } = {}) {
+  const deadline = Date.now() + budgetMs;
   const apiKey = getGeminiApiKey();
   if (!apiKey) return null;
 
@@ -183,8 +191,13 @@ export async function generateGeminiContent({
   const errors = [];
 
   for (const model of await modelCandidates(apiKey)) {
+    const remaining = deadline - Date.now();
+    if (remaining < MIN_ATTEMPT_MS) {
+      errors.push("tempo esgotado");
+      break;
+    }
     try {
-      const { response, details } = await callGeminiModel(model, body, apiKey);
+      const { response, details } = await callGeminiModel(model, body, apiKey, Math.min(PER_MODEL_TIMEOUT_MS, remaining));
 
       if (!response.ok) {
         // Chave inválida ou sem permissão vale para todos os modelos: não adianta tentar os próximos.
