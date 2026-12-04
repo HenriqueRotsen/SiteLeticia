@@ -221,7 +221,7 @@ export async function extractLabReportFromPdfBuffer(buffer) {
       interpretationSummary: geminiError
         ? `Não foi possível analisar o PDF automaticamente (${geminiError}). Revise o laudo manualmente.`
         : hasGeminiConfigured()
-          ? "Não foi possível analisar o PDF automaticamente. Confira o modelo Gemini / tamanho do arquivo ou revise o laudo manualmente."
+          ? "Não foi possível analisar o PDF automaticamente (arquivo grande demais ou ilegível). Revise o laudo manualmente."
           : "Não foi possível ler o texto do PDF (pode ser escaneado/imagem, sem camada de texto). Configure GEMINI_API_KEY para análise por IA ou revise o laudo manualmente.",
       method: "none"
     };
